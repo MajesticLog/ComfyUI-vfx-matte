@@ -1,0 +1,130 @@
+"""Génère un workflow ComfyUI Alpha Gen adapté à notre machine.
+
+Part du workflow officiel « LTX-2.5_ICLoRA_AlphaGen_Chunked_Full.json »
+(ComfyUI-LTXVideo, prévu pour le transformer dev bf16) et l'adapte à la base
+**distillée NVFP4** installée localement, recommandée par le model card :
+
+1. Load Models : transformer distillé NVFP4 + encodeur Gemma int8.
+2. Sampler : le scheduler LTXV 15 pas (pour dev) devient les sigmas manuels
+   8 pas du workflow distillé officiel ; le décalage de sigmas
+   (ModelSamplingLTXV) est contourné, comme dans le workflow distillé.
+3. Vidéo source et préfixe de sortie renseignés.
+
+Usage :
+    python matting/make_alphagen_workflow.py --video W5C_lossless.mp4 \
+        --out matting/workflows/W5C_alphagen_distilled_nvfp4.json
+"""
+
+import argparse
+import copy
+import json
+from pathlib import Path
+
+COMFY = Path(r"D:\COMFYUI")
+SRC = COMFY / r"custom_nodes\ComfyUI-LTXVideo\example_workflows\2.5\LTX-2.5_ICLoRA_AlphaGen_Chunked_Full.json"
+
+TRANSFORMER = "ltx-2.5-22b-distilled-transformer-nvfp4.safetensors"
+TEXT_ENCODER = "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors"
+LORA = "ltx\\ltx-2.5-22b-ic-lora-alpha-gen-0.9.safetensors"
+# Sigmas du workflow officiel LTX-2.5_V2V_ICLoRA_Single_Stage_Distilled.json
+DISTILLED_SIGMAS = "1.0, 0.99375, 0.9875, 0.98125, 0.975, 0.909375, 0.725, 0.421875, 0.0"
+
+BYPASS = 4  # mode ComfyUI « bypass »
+
+
+def subgraph(wf, name):
+    for sg in wf["definitions"]["subgraphs"]:
+        if sg["name"] == name:
+            return sg
+    raise KeyError(name)
+
+
+def node(nodes, **match):
+    hits = [n for n in nodes if all(n.get(k) == v for k, v in match.items())]
+    if len(hits) != 1:
+        raise RuntimeError(f"{match}: {len(hits)} nœuds trouvés")
+    return hits[0]
+
+
+def set_widgets(n, values, named=None):
+    n["widgets_values"] = values
+    if named is not None:
+        n["widgets_values_named"] = named
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--video", required=True, help="nom du fichier dans D:\\COMFYUI\\input")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--prefix", default="MATTE/alphagen")
+    ap.add_argument("--seed", type=int, default=1234)
+    args = ap.parse_args()
+
+    wf = json.loads(SRC.read_text(encoding="utf-8"))
+    wf = copy.deepcopy(wf)
+
+    # --- 1. Load Models -----------------------------------------------------
+    lm = subgraph(wf, "Load Models")
+    unet = node(lm["nodes"], type="UNETLoader")
+    unet["widgets_values"][0] = TRANSFORMER
+    unet["title"] = "Load distilled transformer (NVFP4)"
+    clip = node(lm["nodes"], type="CLIPLoader")
+    clip["widgets_values"][0] = TEXT_ENCODER
+    lora = node(lm["nodes"], type="LTXICLoRALoaderModelOnly")
+    lora["widgets_values"][0] = LORA
+
+    # Le nœud d'instance du sous-graphe (niveau racine) porte les valeurs promues.
+    lm_inst = node(wf["nodes"], type=lm["id"])
+    lm_inst["widgets_values"] = [
+        "ltx-2.5-video-vae-bf16.safetensors", TRANSFORMER, TEXT_ENCODER, LORA, 1,
+    ]
+
+    # --- 2. Sampler distillé ------------------------------------------------
+    sp = subgraph(wf, "Sampler (per chunk)")
+    sched = node(sp["nodes"], type="LTXVScheduler")
+    # retirer le lien « steps » (entrée du sous-graphe -> scheduler)
+    dead = {inp["link"] for inp in sched["inputs"] if inp.get("link") is not None}
+    sp["links"] = [l for l in sp["links"] if l["id"] not in dead]
+    for sg_in in sp["inputs"]:
+        sg_in["linkIds"] = [i for i in sg_in.get("linkIds", []) if i not in dead]
+    sched["type"] = "ManualSigmas"
+    sched["title"] = "Schedule (distilled, 8 steps)"
+    sched["inputs"] = []
+    sched["properties"] = {"Node name for S&R": "ManualSigmas"}
+    set_widgets(sched, [DISTILLED_SIGMAS], {"sigmas": DISTILLED_SIGMAS})
+
+    shift = node(sp["nodes"], type="ModelSamplingLTXV")
+    shift["mode"] = BYPASS
+    shift["title"] = "Shift sigmas (bypassed for distilled)"
+
+    sp_inst = node(wf["nodes"], type=sp["id"])
+    sp_inst["widgets_values"][0] = args.seed  # seed ; steps (inutilisé) ; cfg ; sampler
+
+    # --- 3. Entrée / sortie ---------------------------------------------------
+    load = node(wf["nodes"], type="LoadVideo")
+    load["widgets_values"][0] = args.video
+    save = node(wf["nodes"], type="SaveVideo")
+    save["widgets_values"][0] = args.prefix
+
+    out = Path(args.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8")
+
+    # Vérification : chaque lien référencé par un nœud existe, et inversement.
+    for g in [wf] + wf["definitions"]["subgraphs"]:
+        ids = {l["id"] if isinstance(l, dict) else l[0] for l in g["links"]}
+        used = set()
+        for n in g["nodes"]:
+            for i in n.get("inputs", []):
+                if i.get("link") is not None:
+                    used.add(i["link"])
+            for o in n.get("outputs", []):
+                used.update(o.get("links") or [])
+        missing = used - ids
+        if missing:
+            raise RuntimeError(f"{g.get('name', 'racine')}: liens absents {missing}")
+    print(f"OK -> {out}")
+
+
+if __name__ == "__main__":
+    main()
