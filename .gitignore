@@ -24,3 +24,6 @@ venv/
 
 # Blender
 *.blend1
+
+# Sources tierces (FLIP Fluids compilé localement)
+third_party/
