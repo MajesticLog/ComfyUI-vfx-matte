@@ -119,6 +119,38 @@ def main():
     save = node(wf["nodes"], type="SaveVideo")
     save["widgets_values"][0] = args.prefix
 
+    # Sortie sans perte : la vidéo (encore non encodée) -> images -> PNG 16 bits.
+    # SaveVideo encode en H.264 yuv420p : ses blocs de compression créent de faux alpha 1-5/255.
+    src_link = next(l for l in wf["links"] if l[0] == save["inputs"][0]["link"])
+    nid, lid = wf["last_node_id"] + 1, wf["last_link_id"] + 1
+    x, y = save["pos"]
+    wf["links"] += [[lid, src_link[1], src_link[2], nid, 0, "VIDEO"],
+                    [lid + 1, nid, 0, nid + 1, 0, "IMAGE"]]
+    # la sortie VIDEO du nœud source alimente aussi le nouveau nœud
+    origin = node(wf["nodes"], id=src_link[1])
+    origin["outputs"][src_link[2]]["links"].append(lid)
+    wf["nodes"] += [
+        {"id": nid, "type": "GetVideoComponents", "pos": [x, y + 380], "size": [300, 120], "flags": {},
+         "order": 21, "mode": 0, "title": "Matte frames (uncompressed)",
+         "inputs": [{"name": "video", "type": "VIDEO", "link": lid}],
+         "outputs": [{"name": "images", "type": "IMAGE", "links": [lid + 1]},
+                     {"name": "audio", "type": "AUDIO", "links": []},
+                     {"name": "fps", "type": "FLOAT", "links": []}],
+         "properties": {"Node name for S&R": "GetVideoComponents"}, "widgets_values": []},
+        {"id": nid + 1, "type": "SaveImageAdvanced", "pos": [x, y + 560], "size": [380, 200], "flags": {},
+         "order": 22, "mode": 0, "title": "Save matte PNG 16-bit (lossless)",
+         "inputs": [{"name": "images", "type": "IMAGE", "link": lid + 1},
+                    {"name": "filename_prefix", "type": "STRING", "widget": {"name": "filename_prefix"}, "link": None},
+                    {"name": "format", "type": "COMFY_DYNAMICCOMBO_V3", "widget": {"name": "format"}, "link": None},
+                    {"name": "format.bit_depth", "type": "COMBO", "widget": {"name": "format.bit_depth"}, "link": None},
+                    {"name": "format.input_color_space", "type": "COMBO",
+                     "widget": {"name": "format.input_color_space"}, "link": None}],
+         "outputs": [{"name": "images", "type": "IMAGE", "links": None}],
+         "properties": {"Node name for S&R": "SaveImageAdvanced"},
+         "widgets_values": [args.prefix + "_png/matte", "png", "16-bit", "sRGB"]},
+    ]
+    wf["last_node_id"], wf["last_link_id"] = nid + 1, lid + 1
+
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(wf, indent=2, ensure_ascii=False), encoding="utf-8")

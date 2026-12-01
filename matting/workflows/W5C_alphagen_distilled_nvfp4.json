@@ -1,8 +1,8 @@
 {
   "id": "21e8a649-58d5-5d2d-8dd6-9b0ce6aa3dcd",
   "revision": 0,
-  "last_node_id": 64,
-  "last_link_id": 139,
+  "last_node_id": 66,
+  "last_link_id": 141,
   "nodes": [
     {
       "id": 50,
@@ -946,7 +946,8 @@
           "name": "VIDEO",
           "type": "VIDEO",
           "links": [
-            138
+            138,
+            140
           ]
         }
       ],
@@ -1221,6 +1222,123 @@
       },
       "color": "#432",
       "bgcolor": "#653"
+    },
+    {
+      "id": 65,
+      "type": "GetVideoComponents",
+      "pos": [
+        3980,
+        380
+      ],
+      "size": [
+        300,
+        120
+      ],
+      "flags": {},
+      "order": 21,
+      "mode": 0,
+      "title": "Matte frames (uncompressed)",
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 140
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": [
+            141
+          ]
+        },
+        {
+          "name": "audio",
+          "type": "AUDIO",
+          "links": []
+        },
+        {
+          "name": "fps",
+          "type": "FLOAT",
+          "links": []
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "GetVideoComponents"
+      },
+      "widgets_values": []
+    },
+    {
+      "id": 66,
+      "type": "SaveImageAdvanced",
+      "pos": [
+        3980,
+        560
+      ],
+      "size": [
+        380,
+        200
+      ],
+      "flags": {},
+      "order": 22,
+      "mode": 0,
+      "title": "Save matte PNG 16-bit (lossless)",
+      "inputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "link": 141
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "name": "format.bit_depth",
+          "type": "COMBO",
+          "widget": {
+            "name": "format.bit_depth"
+          },
+          "link": null
+        },
+        {
+          "name": "format.input_color_space",
+          "type": "COMBO",
+          "widget": {
+            "name": "format.input_color_space"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "images",
+          "type": "IMAGE",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveImageAdvanced"
+      },
+      "widgets_values": [
+        "MATTE/W5C_alphagen_png/matte",
+        "png",
+        "16-bit",
+        "sRGB"
+      ]
     }
   ],
   "links": [
@@ -1487,6 +1605,22 @@
       25,
       2,
       "INT"
+    ],
+    [
+      140,
+      55,
+      0,
+      65,
+      0,
+      "VIDEO"
+    ],
+    [
+      141,
+      65,
+      0,
+      66,
+      0,
+      "IMAGE"
     ]
   ],
   "groups": [
