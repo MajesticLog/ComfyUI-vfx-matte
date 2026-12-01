@@ -7,9 +7,11 @@ et le lien avec l'alpha (pixels où alpha = 0 au-dessus de la ligne).
 Sorties : <sortie>.mp4  [plan | pixels générés teintés en magenta + %]  et  <sortie>_stats.csv
 
 Usage :
-    .venv\Scripts\python.exe matting\pixel_proof.py
+    .venv\Scripts\python.exe matting\pixel_proof.py [--comp DOSSIER] [--out PREFIXE] [--matte png|mp4]
+    défaut : comp v1 (data/composed/W5C/preview), matte mp4
 """
 
+import argparse
 import csv
 import subprocess
 import tempfile
@@ -28,7 +30,21 @@ N, LINE, FEATHER = 121, 1110, 25   # identiques à w5c_layers.py
 
 
 def main():
-    mattes = [f.to_ndarray(format="gray") for f in av.open(str(MATTE)).decode(video=0)]
+    global COMP, OUT
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--comp", help="dossier contenant prev.####.png")
+    ap.add_argument("--out", help="préfixe de sortie (sans extension)")
+    ap.add_argument("--matte", choices=["png", "mp4"], default="mp4")
+    args = ap.parse_args()
+    if args.comp:
+        COMP = Path(args.comp) / "prev.{:04d}.png"
+    if args.out:
+        OUT = Path(args.out)
+    if args.matte == "png":
+        import w5c_comp_v2
+        mattes = [(m * 255).round().astype(np.uint8) for m in w5c_comp_v2.load_mattes("png")]
+    else:
+        mattes = [f.to_ndarray(format="gray") for f in av.open(str(MATTE)).decode(video=0)]
     tmp = Path(tempfile.mkdtemp())
     font = ImageFont.load_default(size=44)
     rows = []
