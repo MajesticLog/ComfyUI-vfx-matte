@@ -1,4 +1,4 @@
-r"""Comp W5C v3 : v2 « plaque par défaut » + trois changements demandés par Zoé (CARNET, 01/12) :
+r"""Comp W5C v3 : v2 « plaque par défaut » + changements issus des retours de compositing :
 
 1. BATEAU : celui de LTX du début à la fin (plus de protection du vrai bateau, qui faisait un rectangle
    autour des premières gerbes). Le vrai bateau est masqué par une ellipse fixe très douce (rendu dessous).
@@ -45,7 +45,7 @@ ELEM_A0, ELEM_A1 = 0.5, 0.95
 # Protection des cargos SANS bord : poids gaussien vertical (la bande à seuil de v2 faisait des rectangles)
 CARGO_Y, CARGO_SIGMA = 1045, 60
 CARGO_LO, CARGO_HI = 0.35, 0.90
-# 5. PORTE DE DIFFÉRENCE (retour : « brouillard partout » dans le matte). Mesure (CARNET) : 70-90 % du voile faible
+# 5. PORTE DE DIFFÉRENCE (retour : « brouillard partout » dans le matte). Mesure : 70-90 % du voile faible
 #    d'Alpha Gen est là où le rendu étalonné ≈ plaque (±8/255) ; un vrai embrun change le pixel. On ne garde un
 #    alpha faible que là où le rendu diffère de la plaque ; les éléments opaques ne sont pas touchés.
 GATE_D0, GATE_D1 = 4, 12     # écart rendu/plaque (sRGB /255, max des canaux, lissé) : 0 -> 1

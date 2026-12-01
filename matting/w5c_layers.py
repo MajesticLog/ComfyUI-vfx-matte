@@ -1,10 +1,10 @@
 r"""Couches de compositing pour le plan W5C, à partir du matte Alpha Gen.
 
-Étapes (CARNET, « étape A ») :
+Étapes :
 1. alpha nettoyé : rampe 0 -> 1 sur les TOP_RAMP lignes du haut (liseré d'Alpha Gen), rien d'autre ;
 2. étalonnage rendu LTX -> plaque : une courbe monotone par canal (linéaire), commune à tout le plan,
    par appariement des quantiles sur les pixels où le matte est nul (ciel, cargos et eau).
-   (Une matrice 3x3 ajustée sur le ciel seul a été essayée : mal contrainte dans les sombres, voir CARNET) ;
+   (Une matrice 3x3 ajustée sur le ciel seul a été essayée : mal contrainte dans les sombres) ;
 3. dé-mélange : fx_premult = rendu_étalonné - (1 - alpha) * plaque  (borné à [0, alpha]).
    En « over » sur la plaque, on retrouve exactement le rendu étalonné dans la zone de l'élément ;
 4. sorties pour Nuke, en EXR half linéaire (sRGB -> linéaire) :

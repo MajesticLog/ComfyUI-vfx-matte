@@ -2,7 +2,7 @@
 
 Isoler les **FX d'eau générés** (embruns, gerbes, écume, éléments) dans des plans **hybrides** : une plaque réelle retravaillée par un modèle vidéo génératif (LTX-2.5). On veut obtenir un **alpha réel** et des **passes de compositing séparées**, comme en production, au lieu d'un rendu IA « tout ou rien ».
 
-> État : **R&D, étape 0 terminée sur un plan de référence**. Des scripts Python produisent déjà des passes EXR multicouches exploitables dans Nuke. Le pack de nœuds ComfyUI est la prochaine étape d'intégration. Le journal détaillé, avec chaque mesure, échec et décision, est dans [`CARNET.md`](CARNET.md).
+> État : **R&D, étape 0 terminée sur un plan de référence**. Des scripts Python produisent déjà des passes EXR multicouches exploitables dans Nuke. Le pack de nœuds ComfyUI est la prochaine étape d'intégration.
 
 ---
 
@@ -117,6 +117,15 @@ $env:PYTHONIOENCODING = "utf-8"
 
 Les médias (plaques, rendus, mattes, EXR) ne sont **pas** versionnés.
 
+## Compilation de FLIP Fluids (étape 1)
+
+Le simulateur [FLIP Fluids](https://github.com/rlguy/Blender-FLIP-Fluids) 1.8.9 est compilé depuis ses sources (moteur MIT, add-on GPLv3). Les binaires « Demo » publiés sur GitHub ajoutent un filigrane aux maillages ; le code source n'en contient pas.
+
+- Compilateur : MSVC (Visual Studio Build Tools), avec CMake et Ninja fournis par Visual Studio. Le support MSVC est prévu par le CMakeLists du projet.
+- Sans Alembic (`-DWITH_ALEMBIC=OFF`) : il ne sert qu'à l'export Alembic expérimental, inutile ici.
+- Script : [`blender/build_flip_msvc.bat`](blender/build_flip_msvc.bat), avec les sources dans `third_party/Blender-FLIP-Fluids` (non versionné). Zipper ensuite `build/bl_flip_fluids/flip_fluids_addon`, puis l'installer dans Blender ≥ 4.5 par *Preferences > Add-ons > Install from Disk*.
+- Certains antivirus mettent en quarantaine l'exécutable de test de CMake (`CMakeCXXCompilerId.exe`, détection générique). Si la configuration échoue, exclure le dossier `build` de l'analyse.
+
 ## Licences et données
 
 - Tout reste gratuit et open source.
@@ -130,6 +139,4 @@ matting/        scripts du matte, du comp et des passes ; workflow ComfyUI
 blender/        (étape 1) scripts bpy de simulation et de rendu
 data/           médias locaux, non versionnés
 iclora/         (option B, plus tard)
-CARNET.md       journal de bord détaillé (mesures, échecs, décisions)
-CLAUDE.md       cahier des charges et règles de travail du projet
 ```

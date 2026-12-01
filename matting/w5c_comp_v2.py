@@ -39,7 +39,7 @@ OUT = L.ROOT / "data" / "composed" / "W5C_v2"
 MATTE_PNG = Path(r"D:\ComfyUI\output\MATTE\W5C_alphagen_png")
 H, W = 1920, 1088
 
-# Géométrie relevée sur la plaque (img 1) et l'emprise du matte — voir CARNET
+# Géométrie relevée sur la plaque (img 1) et l'emprise du matte 
 CARGO_BAND = (985, 1100)   # bande horizontale pleine largeur : superstructures des cargos -> ligne de flottaison
 CARGO_FEATHER = 35         # fondu vertical (pas de bord vertical : les boîtes v1 découpaient les embruns)
 CARGO_LO, CARGO_HI = 0.60, 0.85
