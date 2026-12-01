@@ -10,7 +10,10 @@ r"""Comp W5C v3 : v2 « plaque par défaut » + trois changements demandés par 
    Sur les pixels opaques (alpha > ELEM_A0..A1), on n'applique que ELEM_STRENGTH de la courbe ;
    les embruns transparents gardent la courbe complète (cohérence avec le fond).
 
-Le reste (plancher statique, protection des cargos, dé-mélange, sorties) est celui de v2.
+4. SANS BORD HORIZONTAL (retour : « coupures rectangulaires autour des bateaux du fond ») :
+   protection des cargos par un poids gaussien vertical (σ = CARGO_SIGMA) au lieu d'une bande à seuil ;
+   plancher statique sur toute l'image ; début de la zone d'eau en fondu long.
+Le reste (plancher statique, dé-mélange, sorties) est celui de v2.
 
 Usage : .venv\Scripts\python.exe matting\w5c_comp_v3.py [--frames 1,40,80]
 """
@@ -33,12 +36,15 @@ H, W = V.H, V.W
 BOAT_ELLIPSE = (523, 1175, 150, 100)   # vrai bateau de la plaque (boîte v2 : 402-645 x 1092-1258)
 BOAT_FEATHER = 40
 WM_LO, WM_HI = 0.15, 0.50              # alpha retenu pour la zone d'eau
-WM_Y0, WM_Y1 = 1100, 1140              # la zone d'eau commence sous la ligne de flottaison des cargos
+WM_Y0, WM_Y1 = 1090, 1180              # début de la zone d'eau : fondu long (un fondu court faisait une ligne)
 WM_DILATE = 3                          # en pixels basse résolution (x STATIC_DS = 12 px)
 WM_BLUR = 6                            # rayon de boîte basse résolution, appliqué 2 fois (~ 50 px)
 WM_TIME = 3
 ELEM_STRENGTH = 0.5
 ELEM_A0, ELEM_A1 = 0.5, 0.95
+# Protection des cargos SANS bord : poids gaussien vertical (la bande à seuil de v2 faisait des rectangles)
+CARGO_Y, CARGO_SIGMA = 1045, 60
+CARGO_LO, CARGO_HI = 0.35, 0.90
 
 
 def max_filter(x, r):
@@ -80,14 +86,15 @@ def main():
     lut = L.fit_lut(mattes)[:2]
     floors = V.static_floor(mattes)
     wmasks = water_masks(mattes)
-    cargo = V.soft_box(-10 ** 6, V.CARGO_BAND[0], 10 ** 6, V.CARGO_BAND[1], V.CARGO_FEATHER)
+    yy = np.arange(H, dtype=np.float32)
+    cargo = np.repeat(np.exp(-0.5 * ((yy - CARGO_Y) / CARGO_SIGMA) ** 2)[:, None], W, 1)
     boat = V.soft_ellipse(*BOAT_ELLIPSE, BOAT_FEATHER)
-    sky = (1 - V.smoothstep(V.STATIC_Y0, V.STATIC_Y1, np.arange(H, dtype=np.float32)))[:, None]
+    sky = np.ones((H, 1), np.float32)   # plancher statique sur toute l'image (plus de limite horizontale)
 
     for i in todo:
         a = L.clean_alpha(mattes[i - 1])
         a = V.remove_static(a, floors[i - 1], sky)
-        a = a * (1 - cargo * (1 - V.smoothstep(V.CARGO_LO, V.CARGO_HI, a)))
+        a = a * (1 - cargo * (1 - V.smoothstep(CARGO_LO, CARGO_HI, a)))
         G = np.maximum(wmasks[i - 1], boat)[..., None]
         g, p = L.load_rgb(str(L.GEN).format(i)), L.load_rgb(str(L.PLATE).format(i))
         full = L.apply_lut(g, lut)
