@@ -87,7 +87,8 @@ def main():
         G = np.maximum(wmasks[i - 1], boat_hide)[..., None]
         g, p = L.load_rgb(str(L.GEN).format(i)), L.load_rgb(str(L.PLATE).format(i))
         full = L.apply_lut(g, lut)
-        k = 1 - (1 - V3.ELEM_STRENGTH) * V.smoothstep(V3.ELEM_A0, V3.ELEM_A1, a)[..., None]
+        a = V3.diff_gate(a, full, p)                          # voile d'Alpha Gen là où le rendu = plaque
+        k =1 - (1 - V3.ELEM_STRENGTH) * V.smoothstep(V3.ELEM_A0, V3.ELEM_A1, a)[..., None]
         gg = g + k * (full - g)
         A = a[..., None]
 

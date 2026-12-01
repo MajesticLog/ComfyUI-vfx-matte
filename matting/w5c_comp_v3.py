@@ -45,6 +45,19 @@ ELEM_A0, ELEM_A1 = 0.5, 0.95
 # Protection des cargos SANS bord : poids gaussien vertical (la bande à seuil de v2 faisait des rectangles)
 CARGO_Y, CARGO_SIGMA = 1045, 60
 CARGO_LO, CARGO_HI = 0.35, 0.90
+# 5. PORTE DE DIFFÉRENCE (retour : « brouillard partout » dans le matte). Mesure (CARNET) : 70-90 % du voile faible
+#    d'Alpha Gen est là où le rendu étalonné ≈ plaque (±8/255) ; un vrai embrun change le pixel. On ne garde un
+#    alpha faible que là où le rendu diffère de la plaque ; les éléments opaques ne sont pas touchés.
+GATE_D0, GATE_D1 = 4, 12     # écart rendu/plaque (sRGB /255, max des canaux, lissé) : 0 -> 1
+GATE_BLUR = 3                # rayon de boîte, 2 passes (ignore le grain)
+GATE_A0, GATE_A1 = 0.3, 0.6  # au-delà, alpha conservé tel quel (tentacules, bateau)
+
+
+def diff_gate(a, full, p):
+    d = np.abs(L.lin_to_srgb(full) - L.lin_to_srgb(p)).max(2).astype(np.float32) * 255
+    d = V.box_blur(V.box_blur(d, GATE_BLUR), GATE_BLUR)
+    o = V.smoothstep(GATE_A0, GATE_A1, a)
+    return a * (o + (1 - o) * V.smoothstep(GATE_D0, GATE_D1, d))
 
 
 def max_filter(x, r):
@@ -77,6 +90,7 @@ def water_masks(mattes):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames")
+    ap.add_argument("--no-gate", action="store_true", help="sans la porte de différence (comp v3 d'origine)")
     args = ap.parse_args()
     todo = [int(x) for x in args.frames.split(",")] if args.frames else list(range(1, L.N + 1))
     for d in ("fx", "masks", "preview"):
@@ -98,6 +112,8 @@ def main():
         G = np.maximum(wmasks[i - 1], boat)[..., None]
         g, p = L.load_rgb(str(L.GEN).format(i)), L.load_rgb(str(L.PLATE).format(i))
         full = L.apply_lut(g, lut)
+        if not args.no_gate:
+            a = diff_gate(a, full, p)
         k = 1 - (1 - ELEM_STRENGTH) * V.smoothstep(ELEM_A0, ELEM_A1, a)[..., None]
         gg = g + k * (full - g)                       # courbe complète sur le fond, atténuée sur les éléments
         A = a[..., None]
