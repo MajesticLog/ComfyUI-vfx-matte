@@ -31,3 +31,6 @@ third_party/
 # Notes de travail locales (hors dépôt)
 CARNET.md
 CLAUDE.md
+
+# Configuration locale (chemins de la machine)
+config.local.toml

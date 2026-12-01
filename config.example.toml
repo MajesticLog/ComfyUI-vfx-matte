@@ -1,0 +1,8 @@
+# Chemins locaux. Copier ce fichier en config.local.toml (ignoré par git) et l'adapter.
+# Chaînes entre apostrophes : les barres obliques inverses Windows sont prises telles quelles.
+
+# Installation ComfyUI contenant input/ (plaque, référence), output/ (rendus, mattes SAM) et custom_nodes/
+comfy_dir = 'D:\ComfyUI'
+
+# Dossier output/ de l'instance ComfyUI qui a rendu le matte Alpha Gen (peut être le même que comfy_dir\output)
+comfy_output_dir = 'D:\ComfyUI\output'

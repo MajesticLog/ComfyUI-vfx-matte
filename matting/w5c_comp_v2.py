@@ -34,9 +34,10 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import w5c_layers as L  # noqa: E402  (fonctions communes : couleurs, courbe, EXR)
+from config import COMFY_OUTPUT  # noqa: E402
 
 OUT = L.ROOT / "data" / "composed" / "W5C_v2"
-MATTE_PNG = Path(r"D:\ComfyUI\output\MATTE\W5C_alphagen_png")
+MATTE_PNG = COMFY_OUTPUT / "MATTE" / "W5C_alphagen_png"
 H, W = 1920, 1088
 
 # Géométrie relevée sur la plaque (img 1) et l'emprise du matte 

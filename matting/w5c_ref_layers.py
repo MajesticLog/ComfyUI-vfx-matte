@@ -20,14 +20,16 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageFilter
 
+from config import COMFY  # chemins locaux, config.local.toml
+
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "composed" / "W5C_ref"
 W, H = 1088, 1920
-BASE = Path(r"D:\COMFYUI\input\water_ref_1088x1920")
+BASE = COMFY / "input" / "water_ref_1088x1920"
 PLATE = str(BASE / "plate24" / "p_{:04d}.png")
-R = r"D:\COMFYUI\output\tentacles\nuit\T6_720_8st_promptMer_bateau_seeds\seed19\frame_{:05d}_.png"
-M = r"D:\COMFYUI\output\tentacles\mattes_v2\s19_tentacles_{:05d}_.png"
-BOAT_MASK = r"D:\COMFYUI\output\boat\p0052_boat_00001_.png"
+R = str(COMFY / "output" / "tentacles" / "nuit" / "T6_720_8st_promptMer_bateau_seeds" / "seed19" / "frame_{:05d}_.png")
+M = str(COMFY / "output" / "tentacles" / "mattes_v2" / "s19_tentacles_{:05d}_.png")
+BOAT_MASK = str(COMFY / "output" / "boat" / "p0052_boat_00001_.png")
 CONTROL = str(ROOT / "W5C_1088x1920_bateau" / "seed1212_controle_{:05d}_.png")
 SEA_Y = 700
 SH = round(1920 * W / 1080 / 2) * 2

@@ -86,7 +86,6 @@ Les pixels générés ne sont utilisés que là où c'est justifié ([`matting/w
 - **Voile sur la mer** : Alpha Gen voit de la transparence dans la texture des vagues. La mesure montre une corrélation nulle avec l'éclaircissement de l'eau. La porte de différence ne peut pas trier ce voile, puisque LTX réécrit toute l'eau.
 - **Séparation écume / embruns** : elle se fait par la hauteur dans l'image. C'est une approximation.
 - **Paramètres propres à W5C** : ellipse du bateau, hauteur des cargos, ligne d'horizon. Ils supposent une caméra fixe, et un plan en mouvement (drone) demandera de les adapter.
-- Les scripts contiennent des **chemins absolus locaux** (Windows) vers les données et ComfyUI : ils sont à adapter.
 
 ## Feuille de route
 
@@ -108,6 +107,7 @@ Les pixels générés ne sont utilisés que là où c'est justifié ([`matting/w
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
+copy config.example.toml config.local.toml   # puis adapter les chemins (non versionné)
 $env:PYTHONIOENCODING = "utf-8"
 .venv\Scripts\python.exe matting\w5c_ref_layers.py     # couches de la référence
 .venv\Scripts\python.exe matting\w5c_comp_v3.py        # comp + porte de différence (--no-gate pour l'ancien)
@@ -115,7 +115,7 @@ $env:PYTHONIOENCODING = "utf-8"
 .venv\Scripts\python.exe matting\w5c_passes.py --check # EXR multicouches
 ```
 
-Les médias (plaques, rendus, mattes, EXR) ne sont **pas** versionnés.
+Les médias (plaques, rendus, mattes, EXR) ne sont **pas** versionnés. Les chemins de la machine (dossier ComfyUI, sorties) sont lus dans `config.local.toml` par [`matting/config.py`](matting/config.py).
 
 ## Compilation de FLIP Fluids (étape 1)
 

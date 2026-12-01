@@ -18,10 +18,13 @@ Usage :
 import argparse
 import copy
 import json
+import sys
 from pathlib import Path
 
-COMFY = Path(r"D:\COMFYUI")
-SRC = COMFY / r"custom_nodes\ComfyUI-LTXVideo\example_workflows\2.5\LTX-2.5_ICLoRA_AlphaGen_Chunked_Full.json"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import COMFY  # noqa: E402  (chemins locaux, config.local.toml)
+
+SRC = COMFY / "custom_nodes" / "ComfyUI-LTXVideo" / "example_workflows" / "2.5" / "LTX-2.5_ICLoRA_AlphaGen_Chunked_Full.json"
 
 TRANSFORMER = "ltx-2.5-22b-distilled-transformer-nvfp4.safetensors"
 TEXT_ENCODER = "gemma4-12b-with-proj-ltx-2.5-comfy-int8-convrot.safetensors"
@@ -54,7 +57,7 @@ def set_widgets(n, values, named=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--video", required=True, help="nom du fichier dans D:\\COMFYUI\\input")
+    ap.add_argument("--video", required=True, help="nom du fichier dans le dossier input de ComfyUI")
     ap.add_argument("--out", required=True)
     ap.add_argument("--prefix", default="MATTE/alphagen")
     ap.add_argument("--seed", type=int, default=1234)

@@ -28,9 +28,11 @@ import numpy as np
 import OpenEXR
 from PIL import Image
 
+from config import COMFY  # noqa: E402  (chemins locaux, config.local.toml)
+
 ROOT = Path(__file__).resolve().parents[1]
 GEN = ROOT / "W5C_1088x1920_bateau" / "seed1212_{:05d}_.png"
-PLATE = Path(r"D:\COMFYUI\input\water_ref_1088x1920\plate24\p_{:04d}.png")
+PLATE = COMFY / "input" / "water_ref_1088x1920" / "plate24" / "p_{:04d}.png"
 MATTE = ROOT / "data" / "eval" / "alphagen_v1" / "matte.mp4"
 OUT = ROOT / "data" / "composed" / "W5C"
 

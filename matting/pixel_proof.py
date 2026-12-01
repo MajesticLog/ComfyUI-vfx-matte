@@ -21,9 +21,11 @@ import av
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
+from config import COMFY  # noqa: E402  (chemins locaux, config.local.toml)
+
 ROOT = Path(__file__).resolve().parents[1]
 COMP = ROOT / "data" / "composed" / "W5C" / "preview" / "prev.{:04d}.png"
-PLATE = Path(r"D:\COMFYUI\input\water_ref_1088x1920\plate24\p_{:04d}.png")
+PLATE = COMFY / "input" / "water_ref_1088x1920" / "plate24" / "p_{:04d}.png"
 MATTE = ROOT / "data" / "eval" / "alphagen_v1" / "matte.mp4"
 OUT = ROOT / "data" / "composed" / "W5C" / "preuve_pixels"
 N, LINE, FEATHER = 121, 1110, 25   # identiques à w5c_layers.py
