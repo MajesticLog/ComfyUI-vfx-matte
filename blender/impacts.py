@@ -32,11 +32,11 @@ def _key_loc_rot(o, frame, loc, rot):
 def build_tentacle(rng, frames, fps):
     """Tentacule : tube effilé et courbé qui jaillit de l'eau, oscille, puis peut replonger."""
     p = {
-        "radius": rng.uniform(0.25, 0.6),
+        "radius": rng.uniform(0.3, 0.9),
         "length": rng.uniform(3.0, 6.0),
         "taper": rng.uniform(0.1, 0.4),                  # rayon du bout / rayon de la base
-        "bend_deg": rng.uniform(20, 90),
-        "rise_speed": rng.uniform(3.0, 10.0),             # m/s
+        "bend_deg": rng.uniform(60, 160),                # 38° sur 5,5 m se voyait à peine (essai r128)
+        "rise_speed": rng.uniform(4.0, 14.0),             # m/s
         "lean_deg": rng.uniform(-25, 25),
         "heading_deg": rng.uniform(0, 360),
         "max_height_frac": rng.uniform(0.6, 0.95),        # part de la longueur qui sort de l'eau
