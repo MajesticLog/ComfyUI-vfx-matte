@@ -1,12 +1,12 @@
-r"""Test de fumée FLIP Fluids : un cylindre (« tentacule ») jaillit d'un bassin, simulation basse résolution
+r"""Test d'installation FLIP Fluids : un cylindre (« tentacule ») jaillit d'un bassin, simulation basse résolution
 avec whitewater (écume, bulles, embruns), puis rendu Cycles d'une image en EXR multicouche.
 
 Vérifie : l'add-on compilé se charge en mode console, le moteur calcule, les maillages et particules sont écrits,
 le rendu sort les calques attendus.
 
 Usage (depuis la racine du dépôt ; sans --factory-startup, pour charger l'add-on activé dans les préférences) :
-    blender.exe -b --python blender\flip_smoke_test.py -- [--res 64] [--frames 30] [--render 20]
-Sorties : data/raw/smoke/ (scene.blend, cache/, render_####.exr, bake_log.txt)
+    blender.exe -b --python blender\flip_install_test.py -- [--res 64] [--frames 30] [--render 20]
+Sorties : data/raw/flip_test/ (scene.blend, cache/, render_####.exr)
 """
 
 import argparse
@@ -17,7 +17,7 @@ from pathlib import Path
 import bpy
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "data" / "raw" / "smoke"
+OUT = ROOT / "data" / "raw" / "flip_test"
 
 
 def args():
