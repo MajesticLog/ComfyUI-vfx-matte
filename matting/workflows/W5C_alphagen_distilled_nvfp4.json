@@ -672,15 +672,6 @@
           "link": null
         },
         {
-          "label": "steps",
-          "name": "steps",
-          "type": "INT",
-          "widget": {
-            "name": "steps"
-          },
-          "link": null
-        },
-        {
           "label": "guider cfg",
           "name": "guider_cfg",
           "type": "FLOAT",
@@ -733,7 +724,6 @@
       },
       "widgets_values": [
         1234,
-        15,
         1,
         "euler"
       ],
@@ -1367,7 +1357,7 @@
       50,
       3,
       53,
-      3,
+      2,
       "MODEL"
     ],
     [
@@ -1375,7 +1365,7 @@
       52,
       0,
       53,
-      4,
+      3,
       "CONDITIONING"
     ],
     [
@@ -1383,7 +1373,7 @@
       52,
       1,
       53,
-      5,
+      4,
       "CONDITIONING"
     ],
     [
@@ -1391,7 +1381,7 @@
       52,
       2,
       53,
-      6,
+      5,
       "LATENT"
     ],
     [
@@ -4136,18 +4126,6 @@
             ]
           },
           {
-            "id": "fd6c2425-c8a8-4bd8-93cf-ef460fbf4cce",
-            "name": "steps",
-            "type": "INT",
-            "linkIds": [],
-            "localized_name": "steps",
-            "label": "steps",
-            "pos": [
-              -196,
-              44
-            ]
-          },
-          {
             "id": "38796280-3827-4ed0-8741-302557d63671",
             "name": "guider_cfg",
             "type": "FLOAT",
@@ -4677,7 +4655,7 @@
           {
             "id": 8,
             "origin_id": -10,
-            "origin_slot": 2,
+            "origin_slot": 1,
             "target_id": 32,
             "target_slot": 3,
             "type": "FLOAT"
@@ -4685,7 +4663,7 @@
           {
             "id": 84,
             "origin_id": -10,
-            "origin_slot": 3,
+            "origin_slot": 2,
             "target_id": 30,
             "target_slot": 0,
             "type": "MODEL"
@@ -4709,7 +4687,7 @@
           {
             "id": 89,
             "origin_id": -10,
-            "origin_slot": 4,
+            "origin_slot": 3,
             "target_id": 32,
             "target_slot": 1,
             "type": "CONDITIONING"
@@ -4717,7 +4695,7 @@
           {
             "id": 92,
             "origin_id": -10,
-            "origin_slot": 5,
+            "origin_slot": 4,
             "target_id": 32,
             "target_slot": 2,
             "type": "CONDITIONING"
@@ -4757,7 +4735,7 @@
           {
             "id": 99,
             "origin_id": -10,
-            "origin_slot": 6,
+            "origin_slot": 5,
             "target_id": 36,
             "target_slot": 4,
             "type": "LATENT"
@@ -4765,7 +4743,7 @@
           {
             "id": 101,
             "origin_id": -10,
-            "origin_slot": 4,
+            "origin_slot": 3,
             "target_id": 37,
             "target_slot": 0,
             "type": "CONDITIONING"
@@ -4773,7 +4751,7 @@
           {
             "id": 102,
             "origin_id": -10,
-            "origin_slot": 5,
+            "origin_slot": 4,
             "target_id": 37,
             "target_slot": 1,
             "type": "CONDITIONING"
@@ -4797,7 +4775,7 @@
           {
             "id": 139,
             "origin_id": -10,
-            "origin_slot": 7,
+            "origin_slot": 6,
             "target_id": 34,
             "target_slot": 0,
             "type": "COMBO"

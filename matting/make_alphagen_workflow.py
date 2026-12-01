@@ -97,8 +97,21 @@ def main():
     shift["mode"] = BYPASS
     shift["title"] = "Shift sigmas (bypassed for distilled)"
 
+    # Supprimer complètement l'entrée « steps » du sous-graphe : sinon ComfyUI
+    # retire le widget au chargement et les valeurs suivantes se décalent
+    # (cfg reçoit 15, sampler reçoit 1).
     sp_inst = node(wf["nodes"], type=sp["id"])
-    sp_inst["widgets_values"][0] = args.seed  # seed ; steps (inutilisé) ; cfg ; sampler
+    k = next(i for i, s in enumerate(sp["inputs"]) if s["name"] == "steps")
+    del sp["inputs"][k]
+    for l in sp["links"]:  # liens internes partant des entrées du sous-graphe (-10)
+        if l["origin_id"] == -10 and l["origin_slot"] > k:
+            l["origin_slot"] -= 1
+    assert sp_inst["inputs"][k]["name"] == "steps" and sp_inst["inputs"][k]["link"] is None
+    del sp_inst["inputs"][k]
+    for l in wf["links"]:  # liens racine arrivant sur l'instance : [id, o, os, t, ts, type]
+        if l[3] == sp_inst["id"] and l[4] > k:
+            l[4] -= 1
+    sp_inst["widgets_values"] = [args.seed, 1, "euler"]  # seed ; cfg ; sampler
 
     # --- 3. Entrée / sortie ---------------------------------------------------
     load = node(wf["nodes"], type="LoadVideo")
