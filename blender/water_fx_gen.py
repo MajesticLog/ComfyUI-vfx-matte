@@ -38,6 +38,8 @@ ROOT = Path(__file__).resolve().parents[1]
 FPS = 24
 DOMAIN = (10.0, 10.0, 7.0)      # x, y, z (m) ; eau au repos de z = -2 à 0
 WATER_DEPTH = 2.0
+FAR_SIZE = 400.0                # mer lointaine (m)
+FAR_OVERLAP = 0.3               # recouvrement mer lointaine / bord du bassin (m) : le bord FLIP s'abaisse sur ~2 cellules
 HDRI_DIR = ROOT / "data" / "hdri"   # ciels Poly Haven (CC0), voir data/hdri/LICENCES.md
 WW_SCALE = 0.006                 # taille des particules whitewater (défaut FLIP 0,008 : billes trop grosses)
 GLOSSY_CLAMP = 3.0               # luminance max du ciel vue dans les reflets/réfractions (cache le disque solaire)
@@ -148,8 +150,8 @@ def build_scene(a, out):
     dm.whitewater_dust_material = "M_bubble"
     for o in objs:
         o.data.materials.append(mats["M_object"])
-    # mer lointaine non simulée : grand plan juste sous la surface, cache les bords du domaine
-    bpy.ops.mesh.primitive_plane_add(size=400, location=(0, 0, -0.01))
+    # mer lointaine non simulée : plan de 400 m, troué et recalé sur le niveau réel après le bake (fit_far_sea)
+    bpy.ops.mesh.primitive_plane_add(size=FAR_SIZE, location=(0, 0, 0))
     far = bpy.context.active_object
     far.name = "Sea_far"
     far.data.materials.append(mats["M_water"])
@@ -223,6 +225,61 @@ def effect_points(sc, objs, frames, step=3):
             obj_pts += [tuple(e.matrix_world @ Vector(c)) for c in e.bound_box]
     pts = np.concatenate(pts) if pts else np.zeros((0, 3))
     return pts, obj_pts
+
+
+def camera_only(mat):
+    """Copie du matériau visible seulement des rayons caméra (transparent pour reflets, réfractions, ombres)."""
+    m = mat.copy()
+    m.name = mat.name + "_camera_only"
+    nt = m.node_tree
+    out = nt.nodes["Material Output"]
+    bsdf = out.inputs["Surface"].links[0].from_node
+    lp, tr, mix = (nt.nodes.new(t) for t in ("ShaderNodeLightPath", "ShaderNodeBsdfTransparent", "ShaderNodeMixShader"))
+    nt.links.new(lp.outputs["Is Camera Ray"], mix.inputs[0])
+    nt.links.new(tr.outputs[0], mix.inputs[1])
+    nt.links.new(bsdf.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    return m
+
+
+def fit_far_sea(sc):
+    """Raccorde la mer lointaine au bassin simulé, sans marche ni chevauchement.
+
+    Au repos, la surface FLIP flotte quelques cm au-dessus de z = 0 (rayon des particules) : une mer lointaine
+    posée à z = 0 laissait une marche visible au bord du domaine. On mesure le niveau (médiane des sommets à
+    l'image 1) et l'emprise du maillage, puis on remplace le plan par un anneau : carré de FAR_SIZE m troué au
+    centre, au même niveau, recouvrant le bord du bassin de FAR_OVERLAP m (3 mm plus bas, pas de z-fighting).
+    Le trou est fermé par une face vue seulement des rayons caméra : elle bouche les creux de vagues qui
+    descendent sous l'anneau (sinon fentes d'alpha nul) sans modifier les réfractions du bassin.
+    """
+    import numpy as np
+    sc.frame_set(1)
+    o = bpy.data.objects["fluid_surface"]
+    e = o.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    m = e.to_mesh()
+    co = np.empty(len(m.vertices) * 3, np.float32)
+    m.vertices.foreach_get("co", co)
+    M = np.array(e.matrix_world)
+    co = co.reshape(-1, 3) @ M[:3, :3].T + M[:3, 3]
+    e.to_mesh_clear()
+    level = float(np.median(co[:, 2]))
+    hx = float(np.abs(co[:, 0]).max()) - FAR_OVERLAP
+    hy = float(np.abs(co[:, 1]).max()) - FAR_OVERLAP
+    R, z = FAR_SIZE / 2, level - 0.003
+    verts = [(-R, -R, z), (R, -R, z), (R, R, z), (-R, R, z),
+             (-hx, -hy, z), (hx, -hy, z), (hx, hy, z), (-hx, hy, z)]
+    faces = [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)]
+    far = bpy.data.objects["Sea_far"]
+    old = far.data
+    mesh = bpy.data.meshes.new("Sea_far_ring")
+    mesh.from_pydata(verts, [], faces)
+    mesh.materials.append(old.materials[0])
+    mesh.materials.append(camera_only(old.materials[0]))
+    mesh.polygons[4].material_index = 1    # bouche-trou : ne voit que les rayons caméra passant dans un creux
+    far.data = mesh
+    bpy.data.meshes.remove(old)
+    far.location = (0, 0, 0)
+    return {"level_m": round(level, 4), "hole_half_m": [round(hx, 3), round(hy, 3)]}
 
 
 def setup_camera(sc, objs, rng, a):
@@ -349,6 +406,8 @@ def main():
     cache = out / "cache"
     timings["cache_mb"] = round(sum(f.stat().st_size for f in cache.rglob("*") if f.is_file()) / 1e6, 1)
 
+    params["far_sea"] = fit_far_sea(sc)
+    print("mer lointaine :", params["far_sea"])
     t = time.time()
     params["camera"] = setup_camera(sc, objs, rng, a)
     timings["camera_s"] = round(time.time() - t, 1)
