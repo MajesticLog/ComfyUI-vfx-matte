@@ -89,6 +89,8 @@ Les pixels générés ne sont utilisés que là où c'est justifié ([`matting/w
 
 ## Feuille de route
 
+Tâches détaillées et prochaines étapes : [`TODO.md`](TODO.md).
+
 0. **Tests sans entraînement** : LTX Alpha Gen ✅. Generative Omnimatte et keying de secours restent à faire.
 1. **Dataset synthétique Blender** (FLIP Fluids compilé localement, gratuit) :
    - paires avec et sans FX ;
