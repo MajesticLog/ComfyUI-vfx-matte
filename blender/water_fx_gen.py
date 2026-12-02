@@ -15,7 +15,7 @@ L'objet reste dans la simulation (c'est lui qui crée les effets) ; il n'est ret
 
 Usage (depuis la racine du dépôt) :
     blender.exe -b --python blender\water_fx_gen.py -- --impact tentacle --seed 1 --res 128 --frames 72 \
-        [--render-frames 24,48,72] [--size 960x544] [--samples 32] [--out data/raw/water]
+        [--render-frames 24,48,72] [--size auto|LxH] [--samples 32] [--camera-mode auto|fit|close] [--out data/raw/water]
 Sorties : <out>/<impact>_s<seed>_r<res>/ : params.json, timings.json, scene.blend, cache/, render/####.exr
 """
 
@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from impacts import IMPACTS  # noqa: E402
@@ -37,6 +38,9 @@ ROOT = Path(__file__).resolve().parents[1]
 FPS = 24
 DOMAIN = (10.0, 10.0, 7.0)      # x, y, z (m) ; eau au repos de z = -2 à 0
 WATER_DEPTH = 2.0
+HDRI_DIR = ROOT / "data" / "hdri"   # ciels Poly Haven (CC0), voir data/hdri/LICENCES.md
+WW_SCALE = 0.006                 # taille des particules whitewater (défaut FLIP 0,008 : billes trop grosses)
+GLOSSY_CLAMP = 3.0               # luminance max du ciel vue dans les reflets/réfractions (cache le disque solaire)
 GROUPS = {                      # collection -> objets de cache FLIP (et objets d'impact)
     "C_water": ["fluid_surface", "whitewater_bubble", "whitewater_dust"],
     "C_foam": ["whitewater_foam"],
@@ -61,8 +65,9 @@ def parse():
     ap.add_argument("--res", type=int, default=128)
     ap.add_argument("--frames", type=int, default=72)
     ap.add_argument("--render-frames", default="")      # vide = toutes
-    ap.add_argument("--size", default="960x544")
+    ap.add_argument("--size", default="auto")              # auto = 1088x1920 ou 1920x1088 au hasard
     ap.add_argument("--samples", type=int, default=32)
+    ap.add_argument("--camera-mode", default="auto", choices=["auto", "fit", "close"])
     ap.add_argument("--out", default=str(ROOT / "data" / "raw" / "water"))
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     return ap.parse_args(argv)
@@ -122,6 +127,13 @@ def build_scene(a, out):
     w = d.whitewater
     w.enable_whitewater_simulation = True
     w.enable_foam = w.enable_bubbles = w.enable_spray = True
+    # flou de mouvement (embruns filés, comme sur une vraie prise de vue) et particules plus fines
+    w.generate_whitewater_motion_blur_data = True
+    s.generate_motion_blur_data = True
+    r = d.render
+    r.render_whitewater_motion_blur = r.render_surface_motion_blur = True
+    r.whitewater_particle_scale = WW_SCALE
+    sc.render.use_motion_blur = True
 
     mats = {
         "M_water": material("M_water", (0.75, 0.9, 0.95), transmission=1.0, roughness=0.03),
@@ -143,33 +155,120 @@ def build_scene(a, out):
     far.data.materials.append(mats["M_water"])
     GROUPS["C_water"] = GROUPS["C_water"] + ["Sea_far"]
 
-    # caméra (tirée au sort autour de l'impact), soleil, ciel uni (HDRI plus tard)
-    dist, height, yaw = rng.uniform(9, 16), rng.uniform(1.5, 6), rng.uniform(-0.5, 0.5)
+    params.update(impact=a.impact, seed=a.seed, resolution=a.res, frames=a.frames, fps=FPS, domain_m=DOMAIN,
+                  water_depth_m=WATER_DEPTH, world=setup_world(sc, rng))
+    return sc, objs, params, rng
 
-    cam_loc = (dist * math.sin(yaw), -dist * math.cos(yaw), height)
-    bpy.ops.object.camera_add(location=cam_loc)
-    cam = bpy.context.active_object
-    target = bpy.data.objects.new("CamTarget", None)
-    target.location = (0, 0, 1.2)
-    sc.collection.objects.link(target)
-    tc = cam.constraints.new("TRACK_TO")
-    tc.target, tc.track_axis, tc.up_axis = target, "TRACK_NEGATIVE_Z", "UP_Y"
-    cam.data.lens = rng.uniform(28, 60)
-    sc.camera = cam
-    sun_el, sun_az = rng.uniform(0.25, 1.2), rng.uniform(0, 6.28)
-    bpy.ops.object.light_add(type="SUN", rotation=(1.5708 - sun_el, 0, sun_az))
-    sun = bpy.context.active_object.data
-    sun.energy, sun.angle = rng.uniform(2.5, 5), math.radians(1.5)   # disque un peu large : reflet moins ponctuel
+
+def setup_world(sc, rng):
+    """Ciel HDRI (Poly Haven, CC0) tiré au sort, tourné et dosé au hasard ; pas de lampe soleil.
+    Pour les rayons de reflet et de réfraction, le ciel est écrêté à GLOSSY_CLAMP : le disque du soleil
+    n'apparaît pas comme une tache dans l'eau, mais il éclaire et fait des ombres normalement."""
+    files = sorted(HDRI_DIR.glob("*.hdr"))
+    hdri = rng.choice(files)
+    rot, strength = rng.uniform(0, 2 * math.pi), rng.uniform(0.6, 1.4)
     world = bpy.data.worlds.new("World")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs[0].default_value = (0.45, 0.58, 0.75, 1)
-    world.node_tree.nodes["Background"].inputs[1].default_value = rng.uniform(0.6, 1.2)
+    nt = world.node_tree
+    N, L = nt.nodes, nt.links
+    bg = N["Background"]
+    tc, mp, env = N.new("ShaderNodeTexCoord"), N.new("ShaderNodeMapping"), N.new("ShaderNodeTexEnvironment")
+    env.image = bpy.data.images.load(str(hdri))
+    mp.inputs["Rotation"].default_value[2] = rot
+    L.new(tc.outputs["Generated"], mp.inputs["Vector"])
+    L.new(mp.outputs["Vector"], env.inputs["Vector"])
+    dark = N.new("ShaderNodeMix")                       # min(ciel, GLOSSY_CLAMP) canal par canal
+    dark.data_type, dark.blend_type = "RGBA", "DARKEN"
+    dark.inputs["Factor"].default_value = 1.0
+    dark.inputs[7].default_value = (GLOSSY_CLAMP,) * 3 + (1,)
+    L.new(env.outputs["Color"], dark.inputs[6])
+    lp, mx = N.new("ShaderNodeLightPath"), N.new("ShaderNodeMath")
+    mx.operation = "MAXIMUM"
+    L.new(lp.outputs["Is Glossy Ray"], mx.inputs[0])
+    L.new(lp.outputs["Is Transmission Ray"], mx.inputs[1])
+    sel = N.new("ShaderNodeMix")
+    sel.data_type = "RGBA"
+    L.new(mx.outputs["Value"], sel.inputs["Factor"])
+    L.new(env.outputs["Color"], sel.inputs[6])
+    L.new(dark.outputs[2], sel.inputs[7])
+    L.new(sel.outputs[2], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = strength
     sc.world = world
+    return {"hdri": hdri.stem, "rotation_rad": rot, "strength": strength}
 
-    params.update(impact=a.impact, seed=a.seed, resolution=a.res, frames=a.frames, fps=FPS, domain_m=DOMAIN,
-                  water_depth_m=WATER_DEPTH, camera={"loc": cam_loc, "lens": cam.data.lens},
-                  sun={"elevation": sun_el, "azimuth": sun_az})
-    return sc, objs, params
+
+def effect_points(sc, objs, frames, step=3):
+    """Points de l'effet sur toute la durée (monde) : sommets des embruns/écume et coins de l'objet."""
+    import numpy as np
+    pts, obj_pts = [], []
+    dg = bpy.context.evaluated_depsgraph_get()
+    for f in range(1, frames + 1, step):
+        sc.frame_set(f)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for name in ("whitewater_spray", "whitewater_foam"):
+            o = bpy.data.objects.get(name)
+            if o is None:
+                continue
+            e = o.evaluated_get(dg)
+            m = e.to_mesh()
+            mw = e.matrix_world
+            co = np.empty(len(m.vertices) * 3, np.float32)
+            m.vertices.foreach_get("co", co)
+            co = co.reshape(-1, 3)[::7]
+            M = np.array(mw)
+            pts.append(co @ M[:3, :3].T + M[:3, 3])
+            e.to_mesh_clear()
+        for o in objs:
+            e = o.evaluated_get(dg)
+            obj_pts += [tuple(e.matrix_world @ Vector(c)) for c in e.bound_box]
+    pts = np.concatenate(pts) if pts else np.zeros((0, 3))
+    return pts, obj_pts
+
+
+def setup_camera(sc, objs, rng, a):
+    """Mode « fit » : tout l'effet (embruns/écume entre les centiles 1 et 99, objet entier, sur toute la durée)
+    tient dans l'image. Mode « close » : cadrage serré, l'effet déborde. Orientation portrait/paysage au hasard."""
+    import numpy as np
+    pts, obj_pts = effect_points(sc, objs, a.frames)
+    P = pts
+    lo = np.percentile(P, 1, axis=0) if len(P) > 50 else np.full(3, np.inf)
+    hi = np.percentile(P, 99, axis=0) if len(P) > 50 else np.full(3, -np.inf)
+    O = np.array(obj_pts)
+    lo, hi = np.minimum(lo, O.min(0)), np.maximum(hi, O.max(0))
+    lo[2] = max(lo[2], -0.5)                             # rien d'utile sous l'eau
+    center, radius = (lo + hi) / 2, float(np.linalg.norm(hi - lo) / 2)
+
+    if a.size == "auto":
+        a.size = "1088x1920" if rng.random() < 0.5 else "1920x1088"
+    w, h = (int(v) for v in a.size.split("x"))
+    sc.render.resolution_x, sc.render.resolution_y = w, h
+    mode = "fit" if rng.random() < 0.5 else "close"
+    if a.camera_mode != "auto":
+        mode = a.camera_mode
+    bpy.ops.object.camera_add()
+    cam = bpy.context.active_object
+    cam.data.lens = rng.uniform(24, 70)
+    cam.data.sensor_fit = "AUTO"
+    sensor = cam.data.sensor_width
+    fov_long = 2 * math.atan(sensor / 2 / cam.data.lens)
+    fov_short = 2 * math.atan(sensor * min(w, h) / max(w, h) / 2 / cam.data.lens)
+    yaw, elev = rng.uniform(0, 2 * math.pi), math.radians(rng.uniform(2, 18))
+    direction = Vector((math.cos(elev) * math.sin(yaw), -math.cos(elev) * math.cos(yaw), math.sin(elev)))
+    if mode == "fit":
+        dist = radius * 1.15 / math.sin(fov_short / 2)
+        aim = Vector(center)
+    else:
+        dist = radius * rng.uniform(0.5, 0.9) / math.sin(fov_short / 2)   # 0,35-0,7 : caméra dans la gerbe
+        aim = Vector((center[0], center[1], rng.uniform(lo[2], center[2])))
+    dist = max(dist, 3.0)
+    cam.location = aim + direction * dist
+    if cam.location.z < 0.5:                             # caméra au-dessus de l'eau
+        cam.location.z = 0.5
+    cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
+    cam.data.clip_end = 1000
+    sc.camera = cam
+    return {"mode": mode, "size": a.size, "lens": cam.data.lens, "loc": tuple(cam.location), "aim": tuple(aim),
+            "effect_bbox": [lo.tolist(), hi.tolist()], "fov_long_deg": math.degrees(fov_long)}
 
 
 def setup_layers(sc, objs):
@@ -239,7 +338,7 @@ def main():
         shutil.rmtree(out / "cache")          # sinon FLIP reprend l'ancien calcul
     out.mkdir(parents=True, exist_ok=True)
     timings = {}
-    sc, objs, params = build_scene(a, out)
+    sc, objs, params, rng = build_scene(a, out)
     bpy.ops.wm.save_as_mainfile(filepath=str(out / "scene.blend"))
     (out / "params.json").write_text(json.dumps(params, indent=2, default=list), encoding="utf-8")
 
@@ -250,6 +349,11 @@ def main():
     cache = out / "cache"
     timings["cache_mb"] = round(sum(f.stat().st_size for f in cache.rglob("*") if f.is_file()) / 1e6, 1)
 
+    t = time.time()
+    params["camera"] = setup_camera(sc, objs, rng, a)
+    timings["camera_s"] = round(time.time() - t, 1)
+    (out / "params.json").write_text(json.dumps(params, indent=2, default=list), encoding="utf-8")
+    print("caméra :", params["camera"]["mode"], params["camera"]["size"], "ciel :", params["world"]["hdri"])
     setup_layers(sc, objs)
     timings["device"] = setup_render(sc, out, a)
     bpy.ops.wm.save_mainfile()
